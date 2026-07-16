@@ -36,7 +36,7 @@ python -m venv .venv
 شغّل FastAPI:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload
+uvicorn main:app --reload
 ```
 
 بعد التشغيل تتوفر الروابط التالية:
@@ -94,17 +94,6 @@ cd E:\Nisab
 flutter pub get
 ```
 
-### Windows
-
-```powershell
-flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8000
-```
-
-### المتصفح
-
-```powershell
-flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
-```
 
 ### محاكي Android
 
