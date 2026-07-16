@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Payment
+from app.models import Payment, InvestmentFund, ZakatAsset
 from app.schemas import PaymentCreate
 from app.services import build_zakat_summary
 
@@ -33,6 +33,7 @@ def pay_zakat(
     db: Session = Depends(get_db),
 ):
     summary = build_zakat_summary(db, user_id)
+
     if summary["total_zakat"] <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -42,6 +43,7 @@ def pay_zakat(
     transaction_id = (
         f"ZAKAT-{datetime.today().strftime('%Y%m%d')}-{uuid4().hex[:8].upper()}"
     )
+
     payment = Payment(
         user_id=user_id,
         zakatable_amount=summary["total_assets"],
@@ -50,9 +52,22 @@ def pay_zakat(
         status="completed",
         transaction_id=transaction_id,
     )
+
     db.add(payment)
     db.commit()
     db.refresh(payment)
+
+    # تصفير الأصول المؤقتة بعد نجاح الدفع فقط
+    db.query(ZakatAsset).filter(
+        ZakatAsset.user_id == user_id
+    ).delete(synchronize_session=False)
+
+    db.query(InvestmentFund).filter(
+        InvestmentFund.user_id == user_id
+    ).delete(synchronize_session=False)
+
+    db.commit()
+
     return _payment_response(payment)
 
 
@@ -60,13 +75,18 @@ def pay_zakat(
 def completed(user_id: str, db: Session = Depends(get_db)):
     payment = (
         db.query(Payment)
-        .filter(Payment.user_id == user_id, Payment.status == "completed")
+        .filter(
+            Payment.user_id == user_id,
+            Payment.status == "completed",
+        )
         .order_by(Payment.id.desc())
         .first()
     )
+
     if payment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="لا توجد عملية دفع مكتملة لهذا المستخدم.",
         )
+
     return _payment_response(payment)
